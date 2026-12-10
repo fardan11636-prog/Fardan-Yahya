@@ -75,6 +75,41 @@ drop policy if exists "read own notifications" on public.notifications;
 create policy "read own notifications" on public.notifications for select to authenticated using(user_id=auth.uid() or public.is_daira_admin());
 drop policy if exists "update own notifications" on public.notifications;
 create policy "update own notifications" on public.notifications for update to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
-alter publication supabase_realtime add table public.cases;
-alter publication supabase_realtime add table public.hearings;
-alter publication supabase_realtime add table public.case_events;
+
+-- Fictional demonstration record. Never use real case or personal data here.
+insert into public.cases(tracking_number,title,category,status,assigned_office)
+values('DR-PES-2026-0142','Property documentation dispute','Civil','Hearing scheduled','Civil Court, Peshawar')
+on conflict(tracking_number) do nothing;
+
+insert into public.case_events(case_id,event_type,description,created_at)
+select id,'Case registered','Fictional demonstration case registered in DAIRA.',now()-interval '22 days'
+from public.cases where tracking_number='DR-PES-2026-0142'
+and not exists(select 1 from public.case_events e where e.case_id=public.cases.id);
+
+insert into public.case_events(case_id,event_type,description,created_at)
+select id,'Assigned','Case assigned to the relevant court office.',now()-interval '19 days'
+from public.cases where tracking_number='DR-PES-2026-0142'
+and not exists(select 1 from public.case_events e where e.case_id=public.cases.id and e.event_type='Assigned');
+
+insert into public.case_events(case_id,event_type,description,created_at)
+select id,'Hearing scheduled','A fictional demonstration hearing has been scheduled. Verify all real hearing details with the relevant court office.',now()-interval '8 days'
+from public.cases where tracking_number='DR-PES-2026-0142'
+and not exists(select 1 from public.case_events e where e.case_id=public.cases.id and e.event_type='Hearing scheduled');
+
+insert into public.hearings(case_id,scheduled_at,courtroom,status)
+select id,date_trunc('day',now()+interval '6 days')+interval '5 hours 30 minutes','Courtroom 04','Scheduled'
+from public.cases c where tracking_number='DR-PES-2026-0142'
+and not exists(select 1 from public.hearings h where h.case_id=c.id and h.status='Scheduled');
+
+do $$
+begin
+ if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='cases') then
+  alter publication supabase_realtime add table public.cases;
+ end if;
+ if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='hearings') then
+  alter publication supabase_realtime add table public.hearings;
+ end if;
+ if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='case_events') then
+  alter publication supabase_realtime add table public.case_events;
+ end if;
+end $$;
