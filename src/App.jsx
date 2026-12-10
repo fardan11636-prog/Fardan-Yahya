@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { supabase } from "./lib/supabase";
 import { Scale, Search, CalendarDays, Clock3, ShieldCheck, ArrowRight, Bell, LogOut, Plus, RefreshCw, FileText, CircleCheck, AlertTriangle } from "lucide-react";
 
