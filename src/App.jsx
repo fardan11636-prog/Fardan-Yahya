@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { Scale, Search, CalendarDays, Clock3, ShieldCheck, ArrowRight, Bell, LogOut, Plus, RefreshCw, FileText, CircleCheck, AlertTriangle } from "lucide-react";
+import { Scale, Search, CalendarDays, Clock3, ShieldCheck, ArrowRight, Bell, LogOut, Plus, RefreshCw, FileText, CircleCheck, AlertTriangle, Activity, ClipboardList } from "lucide-react";
 
 const demo = [
   { id:"demo-1", tracking_number:"DR-PES-2026-0142", title:"Property documentation dispute", category:"Civil", status:"Hearing scheduled", assigned_office:"Civil Court, Peshawar", created_at:"2026-11-18T09:00:00Z", hearings:[{scheduled_at:"2026-12-16T10:30:00+05:00",courtroom:"Courtroom 04",status:"Scheduled"}], events:[{event_type:"Case registered",description:"Application received and reference number issued.",created_at:"2026-11-18T09:00:00Z"},{event_type:"Assigned",description:"Case assigned to the relevant court office.",created_at:"2026-11-21T10:00:00Z"},{event_type:"Hearing scheduled",description:"Next hearing scheduled. Please check with the court for official confirmation.",created_at:"2026-12-02T08:00:00Z"}]},
