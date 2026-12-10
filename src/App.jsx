@@ -1,103 +1,29 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { Search, Plus, MapPin, Clock3, Package, X, ArrowUpRight, CheckCircle2, AlertCircle, RefreshCw } from "lucide-react";
+import { Scale, Search, CalendarDays, Clock3, ShieldCheck, ArrowRight, Bell, LogOut, Plus, RefreshCw, FileText, CircleCheck, AlertTriangle } from "lucide-react";
 
-const categories = ["Electronics", "ID / Cards", "Books", "Keys", "Clothing", "Bags", "Other"];
-
-function App() {
-  const [items, setItems] = useState([]);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [showForm, setShowForm] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [connected, setConnected] = useState(Boolean(supabase));
-  const [form, setForm] = useState({ title: "", description: "", category: "Other", location: "", contact: "" });
-
-  async function loadItems() {
-    if (!supabase) { setLoading(false); setConnected(false); return; }
-    setLoading(true);
-    const { data, error } = await supabase.from("lost_items").select("*").order("created_at", { ascending: false });
-    if (error) setNotice(error.message);
-    else setItems(data || []);
-    setLoading(false);
-    setConnected(!error);
-  }
-
-  useEffect(() => { loadItems(); }, []);
-
-  const visible = useMemo(() => items.filter(item => {
-    const matchesQuery = [item.title, item.description, item.location, item.category].join(" ").toLowerCase().includes(query.toLowerCase());
-    const matchesFilter = filter === "all" || item.status === filter;
-    return matchesQuery && matchesFilter;
-  }), [items, query, filter]);
-
-  async function submitItem(e) {
-    e.preventDefault();
-    if (!supabase) { setNotice("Add your Supabase environment variables first."); return; }
-    setSaving(true);
-    const { error } = await supabase.from("lost_items").insert([{ ...form, status: "lost" }]);
-    setSaving(false);
-    if (error) { setNotice(error.message); return; }
-    setForm({ title: "", description: "", category: "Other", location: "", contact: "" });
-    setShowForm(false);
-    setNotice("Your report is live. Thanks for helping the campus community.");
-    loadItems();
-  }
-
-  async function markFound(id) {
-    const { error } = await supabase.from("lost_items").update({ status: "found" }).eq("id", id);
-    if (error) setNotice(error.message);
-    else { setNotice("Item status updated."); loadItems(); }
-  }
-
-  const timeAgo = (value) => {
-    const mins = Math.max(1, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
-    if (mins < 60) return mins + "m ago";
-    if (mins < 1440) return Math.floor(mins / 60) + "h ago";
-    return Math.floor(mins / 1440) + "d ago";
-  };
-
-  return <main className="shell">
-    <nav className="nav">
-      <a className="brand" href="#"><span className="brand-mark">f</span><span>found<span className="brand-u">u.</span></span></a>
-      <div className="nav-right"><span className={connected ? "connection online" : "connection"}><i />{connected ? "Supabase connected" : "Setup required"}</span><button className="nav-cta" onClick={() => setShowForm(true)}><Plus size={16}/> Report an item</button></div>
-    </nav>
-
-    <section className="hero">
-      <div className="eyebrow"><span className="eyebrow-line"/> UET PESHAWAR · CAMPUS COMMUNITY</div>
-      <h1>Lost something?<br/><em>Let’s bring it back.</em></h1>
-      <p className="hero-copy">A little help goes a long way. Report missing belongings or help someone reconnect with theirs.</p>
-      <div className="hero-bottom"><div className="stat"><strong>{items.length.toString().padStart(2, "0")}</strong><span>community reports</span></div><div className="stat-divider"/><div className="stat"><strong>{items.filter(x => x.status === "found").length.toString().padStart(2, "0")}</strong><span>items found</span></div><div className="hero-note"><span className="pulse"/> A better campus starts with us.</div></div>
-    </section>
-
-    <section className="board">
-      <div className="board-head"><div><div className="section-kicker">THE COMMUNITY BOARD</div><h2>Find what’s missing.</h2></div><button className="refresh" onClick={loadItems} title="Refresh"><RefreshCw size={16}/></button></div>
-      <div className="toolbar"><div className="search"><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search items, places, categories..." /></div><div className="filters">{[["all","All"],["lost","Lost"],["found","Found"]].map(([key,label]) => <button key={key} className={filter === key ? "filter active" : "filter"} onClick={() => setFilter(key)}>{label}</button>)}</div></div>
-
-      {notice && <div className="notice"><AlertCircle size={16}/><span>{notice}</span><button onClick={() => setNotice("")}><X size={14}/></button></div>}
-      {loading ? <div className="empty"><RefreshCw className="spin" size={22}/><p>Loading the board...</p></div> :
-        visible.length ? <div className="items-grid">{visible.map(item => <article className="item" key={item.id}>
-          <div className="item-top"><span className="category">{item.category}</span><span className={item.status === "found" ? "status found" : "status lost"}>{item.status === "found" ? "Found" : "Still missing"}</span></div>
-          <h3>{item.title}</h3><p className="description">{item.description}</p>
-          <div className="item-meta"><span><MapPin size={14}/>{item.location}</span><span><Clock3 size={14}/>{timeAgo(item.created_at)}</span></div>
-          <div className="item-footer"><div className="contact"><span>CONTACT</span><strong>{item.contact}</strong></div>{item.status === "lost" && <button className="found-btn" onClick={() => markFound(item.id)}>Mark found <ArrowUpRight size={14}/></button>} {item.status === "found" && <span className="resolved"><CheckCircle2 size={15}/> Resolved</span>}</div>
-        </article>)}</div> :
-        <div className="empty"><div className="empty-icon"><Package size={24}/></div><h3>{query || filter !== "all" ? "No matching reports" : "The board is clear."}</h3><p>{query || filter !== "all" ? "Try another search or filter." : "Be the first to post a lost or found item."}</p><button className="text-action" onClick={() => setShowForm(true)}>Post a report <ArrowUpRight size={15}/></button></div>}
-    </section>
-
-    <footer><span>foundu<span className="brand-u">.</span> <small>MADE FOR THE UET COMMUNITY</small></span><span>Look out for each other. © 2026</span></footer>
-
-    {showForm && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowForm(false); }}><form className="modal" onSubmit={submitItem}>
-      <div className="modal-head"><div><div className="section-kicker">HELP THE COMMUNITY</div><h2>Post a report.</h2></div><button type="button" className="close" onClick={() => setShowForm(false)}><X size={19}/></button></div>
-      <label>What did you lose or find?<input required minLength="3" maxLength="80" placeholder="e.g. Black wireless earbuds" value={form.title} onChange={e => setForm({...form,title:e.target.value})}/></label>
-      <label>Tell us a little more<textarea required minLength="5" maxLength="500" placeholder="Add identifying details..." value={form.description} onChange={e => setForm({...form,description:e.target.value})}/></label>
-      <div className="form-row"><label>Category<select value={form.category} onChange={e => setForm({...form,category:e.target.value})}>{categories.map(c => <option key={c}>{c}</option>)}</select></label><label>Where was it last seen?<input required placeholder="e.g. CS Department" value={form.location} onChange={e => setForm({...form,location:e.target.value})}/></label></div>
-      <label>How can someone reach you?<input required placeholder="Phone, email or social handle" value={form.contact} onChange={e => setForm({...form,contact:e.target.value})}/></label>
-      <button className="submit" disabled={saving}>{saving ? "Publishing..." : "Publish report"} <ArrowUpRight size={17}/></button>
-      <p className="privacy-note">Only share contact details you’re comfortable making public.</p>
-    </form></div>}
-  </main>;
+const demo = [
+  { id:"demo-1", tracking_number:"DR-PES-2026-0142", title:"Property documentation dispute", category:"Civil", status:"Hearing scheduled", assigned_office:"Civil Court, Peshawar", created_at:"2026-11-18T09:00:00Z", hearings:[{scheduled_at:"2026-12-16T10:30:00+05:00",courtroom:"Courtroom 04",status:"Scheduled"}], events:[{event_type:"Case registered",description:"Application received and reference number issued.",created_at:"2026-11-18T09:00:00Z"},{event_type:"Assigned",description:"Case assigned to the relevant court office.",created_at:"2026-11-21T10:00:00Z"},{event_type:"Hearing scheduled",description:"Next hearing scheduled. Please check with the court for official confirmation.",created_at:"2026-12-02T08:00:00Z"}]},
+  { id:"demo-2", tracking_number:"DR-PES-2026-0108", title:"Employment-related claim", category:"Labour", status:"Under review", assigned_office:"District Courts, Peshawar", created_at:"2026-10-29T09:00:00Z", hearings:[], events:[{event_type:"Case registered",description:"Initial filing recorded.",created_at:"2026-10-29T09:00:00Z"},{event_type:"Under review",description:"Documentation review recorded.",created_at:"2026-11-05T09:00:00Z"}]}
+];
+const fmt = d => new Date(d).toLocaleString("en-PK",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Karachi"});
+export default function App(){
+ const [mode,setMode]=useState("track"),[ref,setRef]=useState("DR-PES-2026-0142"),[record,setRecord]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[session,setSession]=useState(null),[adminCases,setAdminCases]=useState([]),[notice,setNotice]=useState(""),[form,setForm]=useState({tracking_number:"",title:"",category:"Civil",assigned_office:"District Courts, Peshawar",status:"Filed"});
+ useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setSession(data.session));const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>subscription.unsubscribe()},[]);
+ async function track(e){e?.preventDefault();setBusy(true);setError("");setRecord(null);if(!supabase){const found=demo.find(x=>x.tracking_number.toLowerCase()===ref.trim().toLowerCase());setRecord(found||null);if(!found)setError("No case found for that reference. Try DR-PES-2026-0142.");setBusy(false);return}const {data,error}=await supabase.from("cases").select("id,tracking_number,title,category,status,assigned_office,created_at,hearings(scheduled_at,courtroom,status),case_events(event_type,description,created_at)").eq("tracking_number",ref.trim().toUpperCase()).maybeSingle();if(error)setError(error.message);else if(!data)setError("No case found for that reference.");else{data.case_events?.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));setRecord(data)}setBusy(false)}
+ async function login(e){e.preventDefault();setBusy(true);setError("");const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)setError(error.message);else{setSession(data.session);setMode("admin");await loadAdmin()}setBusy(false)}
+ async function loadAdmin(){if(!supabase)return;const {data,error}=await supabase.from("cases").select("id,tracking_number,title,status,category,assigned_office,created_at,hearings(scheduled_at,status)").order("created_at",{ascending:false});if(error)setError(error.message);else setAdminCases(data||[])}
+ async function createCase(e){e.preventDefault();setBusy(true);const {data,error}=await supabase.from("cases").insert({...form,tracking_number:form.tracking_number.toUpperCase()}).select().single();if(error)setError(error.message);else{const {error:eventError}=await supabase.from("case_events").insert({case_id:data.id,event_type:"Case registered",description:"Case registered in DAIRA.",created_by:session.user.id});if(eventError)setError(eventError.message);else{setNotice("Case registered successfully.");setForm({tracking_number:"",title:"",category:"Civil",assigned_office:"District Courts, Peshawar",status:"Filed"});loadAdmin()}}setBusy(false)}
+ async function updateStatus(c,status){const {error}=await supabase.from("cases").update({status}).eq("id",c.id);if(error){setError(error.message);return}await supabase.from("case_events").insert({case_id:c.id,event_type:status,description:"Case status updated to "+status+".",created_by:session.user.id});setNotice("Case timeline updated.");loadAdmin()}
+ async function signOut(){await supabase.auth.signOut();setSession(null);setMode("track")}
+ const timeline=record?.case_events||record?.events||[];
+ const next=(record?.hearings||[]).filter(h=>h.status==="Scheduled"&&new Date(h.scheduled_at)>=new Date()).sort((a,b)=>new Date(a.scheduled_at)-new Date(b.scheduled_at))[0];
+ return <div className="app"><header className="top"><a className="brand" onClick={()=>setMode("track")}><span className="mark"><Scale size={21}/></span><span>DAIRA<small>JUSTICE, IN VIEW.</small></span></a><nav><button className={mode==="track"?"navlink active":"navlink"} onClick={()=>setMode("track")}>Track a case</button>{session&&<button className={mode==="admin"?"navlink active":"navlink"} onClick={()=>{setMode("admin");loadAdmin()}}>Administration</button>}<span className="city">PESHAWAR · PK</span></nav></header>
+ <main><section className="hero"><div className="eyebrow"><span/> CASE TRANSPARENCY PLATFORM</div><h1>Know where your<br/><i>case stands.</i></h1><p>Clear updates. Visible timelines. Fewer unanswered questions. DAIRA helps people follow the procedural progress of a case.</p><div className="hero-note"><ShieldCheck size={16}/> An independent case-tracking prototype, not an official court service.</div></section>
+ {mode==="track"&&<section className="content"><div className="section-head"><div><label>01 / CITIZEN PORTAL</label><h2>Track your case</h2><p>Enter the reference number provided when the case was registered.</p></div><span className="pill"><span/> PUBLIC TRACKING</span></div><form className="searchbar" onSubmit={track}><Search size={19}/><input value={ref} onChange={e=>setRef(e.target.value)} placeholder="e.g. DR-PES-2026-0142"/><button disabled={busy}>{busy?"Searching":"Find case"} <ArrowRight size={16}/></button></form>{error&&<div className="alert"><AlertTriangle size={16}/>{error}</div>}
+ {record&&<div className="casepanel"><div className="case-title"><div><label>CASE REFERENCE</label><h3>{record.tracking_number}</h3><p>{record.title}</p></div><span className="status">{record.status}</span></div><div className="facts"><div><small>CATEGORY</small><strong>{record.category}</strong></div><div><small>ASSIGNED OFFICE</small><strong>{record.assigned_office}</strong></div><div><small>REGISTERED</small><strong>{fmt(record.created_at)}</strong></div></div><div className="next-hearing">{next?<><CalendarDays size={21}/><div><small>NEXT SCHEDULED HEARING</small><strong>{fmt(next.scheduled_at)}</strong><span>{next.courtroom||"Venue to be confirmed"}</span></div><b>UPCOMING</b></>:<><Clock3 size={21}/><div><small>NEXT HEARING</small><strong>Not currently scheduled</strong><span>Check back for recorded updates.</span></div></>}</div><div className="timeline-head"><h3>Case history</h3><span>{timeline.length} recorded updates</span></div><div className="timeline">{timeline.map((ev,i)=><div className="event" key={i}><div className="dot">{i===timeline.length-1?<CircleCheck size={14}/>:<span/>}</div><div><strong>{ev.event_type}</strong><p>{ev.description}</p><time>{fmt(ev.created_at)}</time></div></div>)}</div><p className="disclaimer">Information reflects entries recorded in this demonstration system. Always confirm hearing details with the relevant court office.</p></div>}
+ {!record&&!error&&<div className="hint"><FileText size={20}/><span>Demo reference: <button onClick={()=>{setRef("DR-PES-2026-0142");setTimeout(()=>track(),0)}}>DR-PES-2026-0142</button></span></div>}</section>}
+ {mode==="login"&&<section className="content narrow"><label>02 / SECURE ACCESS</label><h2>Administrator sign in</h2><form className="adminform" onSubmit={login}><label>Email<input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={busy}>Sign in <ArrowRight size={16}/></button></form><p className="muted">Administrator accounts must be provisioned by the project owner in Supabase.</p></section>}
+ {mode==="admin"&&<section className="content"><div className="section-head"><div><label>02 / ADMINISTRATION</label><h2>Case operations</h2><p>Register cases and record procedural updates.</p></div><button className="ghost" onClick={signOut}><LogOut size={15}/> Sign out</button></div>{!session?<><div className="hint"><ShieldCheck size={20}/> Administrator authentication required.</div><button className="primary" onClick={()=>setMode("login")}>Administrator sign in <ArrowRight size={16}/></button></>:<><form className="newcase" onSubmit={createCase}><h3><Plus size={17}/> Register a case</h3><div className="formgrid"><label>Tracking reference<input required pattern="DR-PES-[0-9]{4}-[0-9]{4}" placeholder="DR-PES-2026-0143" value={form.tracking_number} onChange={e=>setForm({...form,tracking_number:e.target.value})}/></label><label>Case title<input required value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/></label><label>Category<select value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{["Civil","Criminal","Family","Labour","Other"].map(x=><option>{x}</option>)}</select></label><label>Assigned office<input required value={form.assigned_office} onChange={e=>setForm({...form,assigned_office:e.target.value})}/></label></div><button disabled={busy}>Register case <ArrowRight size={16}/></button></form><div className="tablehead"><h3>Registered cases</h3><button className="ghost" onClick={loadAdmin}><RefreshCw size={14}/> Refresh</button></div>{adminCases.map(c=><div className="adminrow" key={c.id}><div><strong>{c.tracking_number}</strong><span>{c.title} · {c.category}</span></div><select value={c.status} onChange={e=>updateStatus(c,e.target.value)}>{["Filed","Under review","Hearing scheduled","Awaiting decision","Resolved","Adjourned"].map(s=><option>{s}</option>)}</select></div>)}</>}</section>}
+ {notice&&<div className="toast">{notice}<button onClick={()=>setNotice("")}>×</button></div>}</main><footer><span>DAIRA <small>INDEPENDENT CIVIC TECHNOLOGY PROTOTYPE</small></span><span>Built for transparency · Peshawar, Pakistan</span></footer></div>
 }
-export default App;
